@@ -1,0 +1,77 @@
+### 0 setup
++----+-------+---------+
+| id | owner | balance |
++----+-------+---------+
+|  1 | Amy   |    1000 |
+|  2 | Ben   |     500 |
++----+-------+---------+
+### A atomicity: transfer then rollback
++----+-------+---------+
+| id | owner | balance |
++----+-------+---------+
+|  1 | Amy   |     700 |
+|  2 | Ben   |     500 |
++----+-------+---------+
++----+-------+---------+
+| id | owner | balance |
++----+-------+---------+
+|  1 | Amy   |    1000 |
+|  2 | Ben   |     500 |
++----+-------+---------+
+### C consistency: constraint rejects negative
+ERROR 3819 (HY000) at line 1: Check constraint 'chk_balance' is violated.
++----+-------+---------+
+| id | owner | balance |
++----+-------+---------+
+|  1 | Amy   |    1000 |
+|  2 | Ben   |     500 |
++----+-------+---------+
+### I isolation: snapshot read
++--------------+---------+
+| step         | balance |
++--------------+---------+
+| T2 committed |     900 |
++--------------+---------+
++---------------+---------+
+| step          | balance |
++---------------+---------+
+| T1 first read |    1000 |
++---------------+---------+
++----------------+---------+
+| step           | balance |
++----------------+---------+
+| T1 second read |    1000 |
++----------------+---------+
++-----------------+---------+
+| step            | balance |
++-----------------+---------+
+| T1 after commit |     900 |
++-----------------+---------+
+### D durability: one transaction (2 UPDATE + COMMIT), then kill -9
++----+-------+---------+
+| id | owner | balance |
++----+-------+---------+
+|  1 | Amy   |     800 |
+|  2 | Ben   |     600 |
++----+-------+---------+
+mysqld killed (SIGKILL)
++----+-------+---------+
+| id | owner | balance |
++----+-------+---------+
+|  1 | Amy   |     800 |
+|  2 | Ben   |     600 |
++----+-------+---------+
+### D2 crash recovery log (tail)
+2026-11-30T00:35:25.691342Z 0 [System] [MY-011323] [Server] X Plugin ready for connections. Socket: /var/run/mysqld/mysqlx.sock
+2026-11-30T00:35:25.691574Z 0 [System] [MY-010931] [Server] /usr/sbin/mysqld: ready for connections. Version: '8.4.10'  socket: '/var/run/mysqld/mysqld.sock'  port: 0  MySQL Community Server - GPL.
+2026-11-30T00:35:33.400582Z 0 [System] [MY-011323] [Server] X Plugin ready for connections. Bind-address: '::' port: 33060, socket: /var/run/mysqld/mysqlx.sock
+2026-11-30T00:35:33.400651Z 0 [System] [MY-010931] [Server] /usr/sbin/mysqld: ready for connections. Version: '8.4.10'  socket: '/var/run/mysqld/mysqld.sock'  port: 3306  MySQL Community Server - GPL.
+2026-11-30T00:36:05.936496Z 0 [System] [MY-010229] [Server] Starting XA crash recovery...
+2026-11-30T00:36:05.952899Z 0 [System] [MY-010232] [Server] XA crash recovery finished.
+2026-11-30T00:36:06.120523Z 0 [System] [MY-011323] [Server] X Plugin ready for connections. Bind-address: '::' port: 33060, socket: /var/run/mysqld/mysqlx.sock
+2026-11-30T00:36:06.120649Z 0 [System] [MY-010931] [Server] /usr/sbin/mysqld: ready for connections. Version: '8.4.10'  socket: '/var/run/mysqld/mysqld.sock'  port: 3306  MySQL Community Server - GPL.
++------------+-----------------+-----------+-------------+
+| autocommit | isolation       | flush_log | sync_binlog |
++------------+-----------------+-----------+-------------+
+|          1 | REPEATABLE-READ |         1 |           1 |
++------------+-----------------+-----------+-------------+

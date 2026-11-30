@@ -1,0 +1,8 @@
+# MySQL 8.4 ACID 示範用資料庫（只用於本機示範，密碼是示範用假值）
+services:
+  mysql:
+    image: mysql:8.4
+    container_name: acid-demo
+    environment:
+      MYSQL_ROOT_PASSWORD: demo123
+      MYSQL_DATABASE: bank
